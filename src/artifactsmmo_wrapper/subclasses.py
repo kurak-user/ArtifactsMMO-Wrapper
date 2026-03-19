@@ -3,7 +3,7 @@ from .helpers import _re_cache
 import math
 import json
 from typing import Optional, List, Dict, Any, Union
-from .game_data_classes import Item, Drop, Reward, Resource, Map, Monster, Task, Achievement, Effect, NPC, NPC_Item, Basic_Item, _Effect
+from .game_data_classes import Item, Drop, Reward, Resource, Map, Monster, Task, Achievement, EffectData, NPC, NPC_Item, Basic_Item, SimpleEffect
 #from .game_data_classes import Position, ContentMap
 from .log import logger
 import sqlite3
@@ -661,7 +661,7 @@ class Items(BaseCache):
                 row_dict['effects'] = []
                 for effect in effects_data:
                     # Each effect is a dict with 'code' and 'value'
-                    row_dict['effects'].append(Effect(
+                    row_dict['effects'].append(SimpleEffect(
                         code=effect['code'],
                         name=effect['code'],  # Use code as name since that's what we have
                         description=effect['code'],  # Use code as description since that's what we have
@@ -1701,110 +1701,6 @@ class NPCs(BaseCache):
             description=row['description'],
             type=row['type']
         )
-
-class Effect(BaseCache):
-    def __init__(self, api):
-        logger.debug("Initializing Effect class", src="Root")
-        self.api = api
-        self.cache = {}
-        self.all_effects = []
-
-    def _cache_effects(self, force=False):
-        if _re_cache(self.api, "effect_cache") or force:
-            # Create table
-            cache_db_cursor.execute("""
-            CREATE TABLE IF NOT EXISTS effect_cache (
-                name TEXT NOT NULL,
-                code TEXT NOT NULL,
-                description TEXT,
-                effect_type TEXT,
-                effect_subtype TEXT,
-                PRIMARY KEY (code)
-            )
-            """)
-            cache_db.commit()
-
-            endpoint = "effects?size=1"
-            res = self.api._make_request("GET", endpoint, source="get_all_effects")
-            pages = math.ceil(int(res["pages"]) / 100)
-            
-            logger.debug(f"Caching {pages} pages of effects", src=self.api.char.name)
-            
-            all_effects = []
-            for i in range(pages):
-                endpoint = f"effects?size=100&page={i+1}"
-                res = self.api._make_request("GET", endpoint, source="get_all_effects")
-                effect_list = res["data"]
-                
-                for effect_item in effect_list:
-                    name = effect_item['name']
-                    code = effect_item['code']
-                    description = effect_item["description"]
-                    effect_type = effect_item["effect_type"]
-                    effect_subtype = effect_item["effect_subtype"]
-                    
-                    # Insert or replace the effect into the database
-                    cache_db_cursor.execute("""
-                    INSERT OR REPLACE INTO effect_cache (name, code, description, effect_type, effect_subtype)
-                    VALUES (?, ?, ?, ?, ?)
-                    """, (name, code, description, effect_type, effect_subtype))
-                    
-                    all_effects.append(effect_item)
-
-            cache_db.commit()
-            self.cache = {f"{item['code']}": item for item in all_effects}
-            self.all_effects = all_effects
-
-            logger.debug(f"Finished caching {len(all_effects)} effects", src=self.api.char.name)
-
-    def _filter_effects(self, name=None, effect_type=None, effect_subtype=None):
-        query = "SELECT * FROM effect_cache WHERE 1=1"
-        params = []
-
-        if name:
-            query += " AND name LIKE ?"
-            params.append(f"%{name}%")
-
-        if effect_type:
-            query += " AND effect_type LIKE ?"
-            params.append(effect_type)
-
-        if effect_subtype:
-            query += " AND effect_subtype LIKE ?"
-            params.append(effect_subtype)
-
-        cache_db_cursor.execute(query, params)
-        return cache_db_cursor.fetchall()
-
-    def get(self, code=None, **filters):
-        """
-        Retrieves effects based on code or filters.
-
-        Args:
-            code (str, optional): Effect code for direct lookup
-            **filters: Optional filter parameters
-        """
-        if not self.all_effects:
-            self._cache_effects()
-        
-        if code is not None:
-            query = "SELECT * FROM effect_cache WHERE code = ?"
-            cache_db_cursor.execute(query, (code,))
-            row = cache_db_cursor.fetchone()
-            if row is None:
-                return None
-            return self._row_to_effect(row)
-        
-        return [self._row_to_effect(row) for row in self._filter_effects(**filters)]
-
-    def _row_to_effect(self, row):
-        return Effect(
-            name=row['name'],
-            code=row['code'],
-            description=row['description'],
-            effect_type=row['effect_type'],
-            effect_subtype=row['effect_subtype']
-        )
     
 class NPC_Items(BaseCache):
     def __init__(self, api):
@@ -1903,89 +1799,73 @@ class NPC_Items(BaseCache):
 
 class Effects(BaseCache):
     def __init__(self, api):
-        logger.debug("Initializing Effect class", src="Root")
+        logger.debug("Initializing Effects class", src="Root")
         self.api = api
         self.cache = {}
         self.all_effects = []
-
+ 
     def _cache_effects(self, force=False):
         if _re_cache(self.api, "effect_cache") or force:
-            # Create table
             cache_db_cursor.execute("""
             CREATE TABLE IF NOT EXISTS effect_cache (
                 name TEXT NOT NULL,
-                code TEXT NOT NULL,
+                code TEXT NOT NULL PRIMARY KEY,
                 description TEXT,
                 effect_type TEXT,
-                effect_subtype TEXT,
-                PRIMARY KEY (code)
+                effect_subtype TEXT
             )
             """)
             cache_db.commit()
-
+ 
             endpoint = "effects?size=1"
             res = self.api._make_request("GET", endpoint, source="get_all_effects")
             pages = math.ceil(int(res["pages"]) / 100)
-            
+ 
             logger.debug(f"Caching {pages} pages of effects", src=self.api.char.name)
-            
+ 
             all_effects = []
             for i in range(pages):
                 endpoint = f"effects?size=100&page={i+1}"
                 res = self.api._make_request("GET", endpoint, source="get_all_effects")
                 effect_list = res["data"]
-                
+ 
                 for effect_item in effect_list:
-                    name = effect_item['name']
-                    code = effect_item['code']
-                    description = effect_item["description"]
-                    effect_type = effect_item["type"]
-                    effect_subtype = effect_item["subtype"]
-                    
-                    # Insert or replace the effect into the database
+                    # v7 API uses 'type' and 'subtype' fields
                     cache_db_cursor.execute("""
                     INSERT OR REPLACE INTO effect_cache (name, code, description, effect_type, effect_subtype)
                     VALUES (?, ?, ?, ?, ?)
-                    """, (name, code, description, effect_type, effect_subtype))
-                    
+                    """, (
+                        effect_item['name'], effect_item['code'], effect_item['description'],
+                        effect_item['type'], effect_item['subtype']
+                    ))
                     all_effects.append(effect_item)
-
+ 
             cache_db.commit()
-            self.cache = {f"{item['code']}": item for item in all_effects}
+            self.cache = {item['code']: item for item in all_effects}
             self.all_effects = all_effects
-
             logger.debug(f"Finished caching {len(all_effects)} effects", src=self.api.char.name)
-
+ 
     def _filter_effects(self, name=None, effect_type=None, effect_subtype=None):
         query = "SELECT * FROM effect_cache WHERE 1=1"
         params = []
-
+ 
         if name:
             query += " AND name LIKE ?"
             params.append(f"%{name}%")
-
         if effect_type:
             query += " AND effect_type LIKE ?"
             params.append(effect_type)
-
         if effect_subtype:
             query += " AND effect_subtype LIKE ?"
             params.append(effect_subtype)
-
+ 
         cache_db_cursor.execute(query, params)
         return cache_db_cursor.fetchall()
-
+ 
     def get(self, code=None, **filters):
-        """
-        Retrieves effects based on code or filters.
-
-        Args:
-            code (str, optional): Effect code for direct lookup
-            **filters: Optional filter parameters
-        """
         if not self.all_effects:
             self._cache_effects()
-        
+ 
         if code is not None:
             query = "SELECT * FROM effect_cache WHERE code = ?"
             cache_db_cursor.execute(query, (code,))
@@ -1993,11 +1873,11 @@ class Effects(BaseCache):
             if row is None:
                 return None
             return self._row_to_effect(row)
-        
+ 
         return [self._row_to_effect(row) for row in self._filter_effects(**filters)]
-
+ 
     def _row_to_effect(self, row):
-        return _Effect(
+        return EffectData(
             name=row['name'],
             code=row['code'],
             description=row['description'],
