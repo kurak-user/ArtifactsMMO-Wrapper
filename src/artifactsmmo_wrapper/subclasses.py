@@ -30,8 +30,9 @@ class Server:
             dict: Response data containing badge details.
         """
         if code:
-            query = f"/{code}"
-        endpoint = f"badges{query}"
+            endpoint = f"badges/{code}"
+        else:
+            endpoint = "badges"
         return self.api._make_request("GET", endpoint, source="get_badges")
     
 
@@ -151,7 +152,7 @@ class Character:
         Returns:
             dict: Response data confirming the skin change.
         """
-        endpoint = f"my/{self.api.char.name}/action/change-skin"
+        endpoint = f"my/{self.api.char.name}/action/change_skin"
         json = {"skin": skin}
         return self.api._make_request("POST", endpoint, json=json, source="change_skin")
 
@@ -255,7 +256,7 @@ class Actions:
         Returns:
             dict: Response data with updated equipment.
         """
-        quantity = quantity if quantity < 0 else 1
+        quantity = quantity if quantity > 0 else 1
         endpoint = f"my/{self.api.char.name}/action/unequip"
         json = {"slot": slot, "quantity": quantity}
         res = self.api._make_request("POST", endpoint, json=json, source="unequip_item")
@@ -289,7 +290,7 @@ class Actions:
         Returns:
             dict: Response data confirming the item deletion.
         """
-        endpoint = f"my/{self.api.char.name}/action/delete-item"
+        endpoint = f"my/{self.api.char.name}/action/delete"
         json = {"code": item_code, "quantity": quantity}
         res = self.api._make_request("POST", endpoint, json=json, source="delete_item")
         return res
@@ -351,10 +352,10 @@ class Actions:
         res = self.api._make_request("POST", endpoint, json=json, source="recycle_item")
         return res
 
-    # --- Bank Action Functions ---
+    # --- Bank Action Functions ---    
     def bank_deposit_item(self, item_code: str, quantity: int = 1) -> dict:
         """
-        Deposit an item into the bank.
+        Deposit an item into the bank. Use bank_deposit_items() to deposit multiple item types in one call.
 
         Args:
             item_code (str): Code of the item to deposit.
@@ -363,11 +364,19 @@ class Actions:
         Returns:
             dict: Response data confirming the deposit.
         """
-        quantity = quantity if quantity < 0 else 1
+        quantity = quantity if quantity > 0 else 1
+        return self.bank_deposit_items([{"code": item_code, "quantity": quantity}])
+    
+    def bank_deposit_items(self, items: List[Basic_Item]) -> dict:
+        """
+        Deposit multiple items into the bank in a single call (up to 20 item types).
+ 
+        Args:
+            items (List[Basic_Item]]): List of items with 'code' and 'quantity' properties.
+        """
         endpoint = f"my/{self.api.char.name}/action/bank/deposit/item"
-        json = {"code": item_code, "quantity": quantity}
-        res = self.api._make_request("POST", endpoint, json=json, source="bank_deposit_item")
-        return res
+        json = [{"code": item.code, "quantity": item.quantity} for item in items]
+        return self.api._make_request("POST", endpoint, json=json, source="bank_deposit_items")
 
     def bank_deposit_gold(self, quantity: int) -> dict:
         """
@@ -396,11 +405,19 @@ class Actions:
         Returns:
             dict: Response data confirming the withdrawal.
         """
-        quantity = quantity if quantity < 0 else 1
+        quantity = quantity if quantity > 0 else 1
+        return self.bank_withdraw_items([{"code": item_code, "quantity": quantity}])
+    
+    def bank_withdraw_items(self, items: List[Basic_Item]) -> dict:
+        """
+        Withdraw multiple items from the bank in a single call (up to 20 item types).
+ 
+        Args:
+            items (List[Basic_Item]]): List of items with 'code' and 'quantity' properties.
+        """
         endpoint = f"my/{self.api.char.name}/action/bank/withdraw/item"
-        json = {"code": item_code, "quantity": quantity}
-        res = self.api._make_request("POST", endpoint, json=json, source="bank_withdraw_item")
-        return res
+        json = [{"code": item.code, "quantity": item.quantity} for item in items]
+        return self.api._make_request("POST", endpoint, json=json, source="bank_withdraw_items")
 
     def bank_withdraw_gold(self, quantity: int) -> dict:
         """
@@ -470,7 +487,7 @@ class Actions:
         Returns:
             dict: Response data confirming task acceptance.
         """
-        endpoint = f"my/{self.api.char.name}/action/tasks/new"
+        endpoint = f"my/{self.api.char.name}/action/task/new"
         res = self.api._make_request("POST", endpoint, source="accept_task")
         return res
 
@@ -481,7 +498,7 @@ class Actions:
         Returns:
             dict: Response data confirming task completion.
         """
-        endpoint = f"my/{self.api.char.name}/action/tasks/complete"
+        endpoint = f"my/{self.api.char.name}/action/task/complete"
         res = self.api._make_request("POST", endpoint, source="complete_task")
         return res
 
@@ -492,7 +509,7 @@ class Actions:
         Returns:
             dict: Response data confirming task exchange.
         """
-        endpoint = f"my/{self.api.char.name}/action/tasks/exchange"
+        endpoint = f"my/{self.api.char.name}/action/task/exchange"
         res = self.api._make_request("POST", endpoint, source="exchange_task")
         return res
 
@@ -508,7 +525,7 @@ class Actions:
             dict: Response data confirming task trade.
         """
         quantity = quantity if quantity < 0 else 1
-        endpoint = f"my/{self.api.char.name}/action/tasks/trade"
+        endpoint = f"my/{self.api.char.name}/action/task/trade"
         json = {"code": item_code, "quantity": quantity}
         res = self.api._make_request("POST", endpoint, json=json, source="trade_task")
         return res
@@ -520,7 +537,7 @@ class Actions:
         Returns:
             dict: Response data confirming task cancellation.
         """
-        endpoint = f"my/{self.api.char.name}/action/tasks/cancel"
+        endpoint = f"my/{self.api.char.name}/action/task/cancel"
         res = self.api._make_request("POST", endpoint, source="cancel_task")
         return res
  
@@ -710,8 +727,12 @@ class Maps(BaseCache):
                 for map_item in map_list:
                     x = map_item['x']
                     y = map_item['y']
-                    content_code = map_item["content"]["code"] if map_item["content"] else ''
-                    content_type = map_item["content"]["type"] if map_item["content"] else ''
+                    
+                    interactions = map_item.get("interactions", {})
+                    content = interactions.get("content") if interactions else None
+                    
+                    content_code = content["code"] if content else ''
+                    content_type = content["type"] if content else ''
                     
                     # Insert or replace the map into the database
                     cache_db_cursor.execute("""
@@ -1250,22 +1271,18 @@ class Achievements(BaseCache):
                 achievement_list = res["data"]
 
                 for achievement in achievement_list:
-                    code = achievement["code"]
-                    name = achievement["name"]
-                    description = achievement["description"]
-                    points = achievement["points"]
-                    achievement_type = achievement["type"]
-                    target = achievement["target"]
-                    total = achievement["total"]
-                    rewards_gold = achievement["rewards"].get("gold", 0)
-
+                    objectives = achievement.get("objectives", [])
+                    target = objectives[0].get("target", 0) if objectives else 0
+                    total = objectives[0].get("total", 0) if objectives else 0
+                    rewards_gold = achievement.get("rewards", {}).get("gold", 0)
+                    
                     # Insert or replace the achievement into the database
                     cache_db_cursor.execute("""
                     INSERT OR REPLACE INTO achievement_cache (
                         code, name, description, points, type, target, total, rewards_gold
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    """, (code, name, description, points, achievement_type, target, total, rewards_gold))
-
+                    """, (achievement["code"], achievement["name"], achievement["description"],
+                          achievement["points"], achievement.get("type", ""), target, total, rewards_gold))
                     all_achievements.append(achievement)
 
             cache_db.commit()
@@ -1395,6 +1412,28 @@ class GE:
             query += f"&seller={seller}"
         endpoint = f"grandexchange/history/{item_code}?{query}"
         return self.api._make_request("GET", endpoint, source="get_ge_history").get("data")
+    
+    def get_orders(self, item_code: Optional[str] = None, account: Optional[str] = None,
+                   order_type: Optional[str] = None, page: int = 1, size: int = 100) -> dict:
+        """
+        Retrieve a list of orders on the Grand Exchange with optional filters.
+ 
+        Args:
+            item_code (Optional[str]): Filter by item code.
+            account (Optional[str]): Filter by account name (requires order_type).
+            order_type (Optional[str]): 'sell' or 'buy'.
+            page (int): Pagination page number (default is 1).
+            size (int): Page size (default is 100).
+        """
+        query = f"size={size}&page={page}"
+        if item_code:
+            query += f"&code={item_code}"
+        if account:
+            query += f"&account={account}"
+        if order_type:
+            query += f"&type={order_type}"
+        endpoint = f"grandexchange/orders?{query}"
+        return self.api._make_request("GET", endpoint, source="get_ge_orders").get("data")
 
     def get_sell_orders(self, item_code: Optional[str] = None, seller: Optional[str] = None, page: int = 1, size: int = 100) -> dict:
         """
@@ -1458,11 +1497,38 @@ class GE:
         Returns:
             dict: Response data confirming the sell order.
         """
-        endpoint = f"my/{self.api.char.name}/action/grandexchange/sell"
-        json = {"code": item_code, "item_code": price, "quantity": quantity}
+        endpoint = f"my/{self.api.char.name}/action/grandexchange/create-sell-order"
+        json = {"code": item_code, "price": price, "quantity": quantity}
         res = self.api._make_request("POST", endpoint, json=json, source="ge_sell")
         return res
-
+    
+    def create_buy_order(self, item_code: str, price: int, quantity: int = 1) -> dict:
+        """
+        Create a buy order on the Grand Exchange.
+        Gold is locked immediately. Items are delivered to pending items when filled.
+ 
+        Args:
+            item_code (str): Code of the item to buy.
+            price (int): Buying price per unit.
+            quantity (int): Quantity of the item to buy (max 100).
+        """
+        endpoint = f"my/{self.api.char.name}/action/grandexchange/create-buy-order"
+        json = {"code": item_code, "price": price, "quantity": quantity}
+        return self.api._make_request("POST", endpoint, json=json, source="ge_create_buy_order")
+    
+    def fill_buy_order(self, order_id: str, quantity: int = 1) -> dict:
+        """
+        Sell items to fulfill an existing buy order.
+        You receive gold immediately. Buyer gets items in pending items.
+ 
+        Args:
+            order_id (str): The buy order ID to fill.
+            quantity (int): Quantity of items to sell (default is 1).
+        """
+        endpoint = f"my/{self.api.char.name}/action/grandexchange/fill"
+        json = {"id": order_id, "quantity": quantity}
+        return self.api._make_request("POST", endpoint, json=json, source="ge_fill_buy_order")
+    
     def cancel(self, order_id: str) -> dict:
         """
         Cancel an active sell order on the Grand Exchange.
@@ -1858,7 +1924,7 @@ class NPC_Items(BaseCache):
             logger.debug(f"Finished caching {len(all_npc_items)} npc_items", src=self.api.char.name)
 
     def _filter_npc_items(self, currency=None, npc=None):
-        query = "SELECT * FROM npc_cache WHERE 1=1"
+        query = "SELECT * FROM npc_item_cache WHERE 1=1"
         params = []
 
         if currency:
