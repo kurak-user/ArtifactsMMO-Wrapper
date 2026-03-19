@@ -238,7 +238,7 @@ class Actions:
         Returns:
             dict: Response data with updated equipment.
         """
-        quantity = quantity if quantity < 0 else 1
+        quantity = quantity if quantity > 0 else 1
         endpoint = f"my/{self.api.char.name}/action/equip"
         json = {"code": item_code, "slot": slot, "quantity": quantity}
         res = self.api._make_request("POST", endpoint, json=json, source="equip_item")
@@ -1646,7 +1646,7 @@ class NPCs(BaseCache):
                     
                     # Insert or replace the npc into the database
                     cache_db_cursor.execute("""
-                    INSERT OR REPLACE INTO npc_cache (name, code, description, type)
+                    INSERT OR REPLACE INTO npc_item_cache (name, code, description, type)
                     VALUES (?, ?, ?, ?)
                     """, (name, code, description, npc_type))
                     
