@@ -155,3 +155,7 @@ class APIException(Exception):
             super().__init__(message)
             logger.warning(f"MaxCharactersReached: {message}", src="Root")
 
+    class ValidationError(Exception):
+        def __init__(self, message="Request validation failed"):
+            super().__init__(message)
+            logger.error(f"ValidationError: {message}", src="Root")

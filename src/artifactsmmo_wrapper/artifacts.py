@@ -167,12 +167,82 @@ class ArtifactsAPI:
         match code:
             case 404:
                 raise APIException.NotFound(m)
+            # case 422:
+            #    raise APIException.ValidationError(m)
+            case 433:
+                raise APIException.GETooMany(m)
+            case 434:
+                raise APIException.GENoStock(m)
+            case 435:
+                raise APIException.TransactionInProgress(m)  # cannot trade with yourself
+            case 436:
+                raise APIException.TransactionInProgress(m)
+            case 437:
+                raise APIException.GENoItem(m)
+            case 438:
+                raise APIException.TransactionInProgress(m)  # cannot cancel order that is not yours
+            case 441:
+                raise APIException.GENoItem(m)  # item not available for purchase
+            case 442:
+                raise APIException.GENoItem(m)  # item cannot be sold
+            case 451:
+                raise APIException.TokenMissingorEmpty(m)
+            case 452:
+                raise APIException.TokenMissingorEmpty(m)
+            case 456:
+                raise APIException.NameAlreadyUsed(m)
+            case 457:
+                raise APIException.NameAlreadyUsed(m)  # email already in use
+            case 458:
+                raise APIException.TransactionInProgress(m)  # use a different password
+            case 459:
+                raise APIException.TransactionInProgress(m)  # invalid current password
+            case 460:
+                raise APIException.InsufficientGold(m)  # insufficient gold in bank
+            case 461:
+                raise APIException.TransactionInProgress(m)
+            case 462:
+                raise APIException.BankFull(m)
+            case 473:
+                raise APIException.RecyclingItemNotRecyclable(m)
+            case 474:
+                raise APIException.TaskMasterTaskMissing(m)
+            case 475:
+                raise APIException.TaskMasterTaskAlreadyCompleted(m)
+            case 476:
+                raise APIException.GENoItem(m)  # item is not a consumable
             case 478:
                 raise APIException.InsufficientQuantity(m)
+            case 480:
+                raise APIException.GENoStock(m)
+            case 482:
+                raise APIException.GENoItem(m)
+            case 483:
+                raise APIException.TransactionInProgress(m)  # mot enough HP to unequip
+            case 484:
+                raise APIException.EquipmentTooMany(m)
+            case 485:
+                raise APIException.EquipmentAlreadyEquipped(m)
             case 486:
                 raise APIException.ActionAlreadyInProgress(m)
+            case 487:
+                raise APIException.TaskMasterNoTask(m)
+            case 488:
+                raise APIException.TaskMasterTaskNotComplete(m)
+            case 489:
+                raise APIException.TaskMasterAlreadyHasTask(m)
+            case 490:
+                logger.warning(m, src=self.char.name)
+            case 491:
+                raise APIException.EquipmentSlot(m)
+            case 492:
+                raise APIException.InsufficientGold(m)
             case 493:
                 raise APIException.TooLowLevel(m)
+            case 494:
+                raise APIException.NameAlreadyUsed(m)
+            case 495:
+                raise APIException.MaxCharactersReached(m)
             case 496:
                 raise APIException.TooLowLevel(m)
             case 497:
@@ -181,42 +251,20 @@ class ArtifactsAPI:
                 raise APIException.CharacterNotFound(m)
             case 499:
                 raise APIException.CharacterInCooldown(m)
-            case 497:
-                raise APIException.GETooMany(m)
-            case 480:
-                raise APIException.GENoStock(m)
-            case 482:
-                raise APIException.GENoItem(m)
-            case 483:
-                raise APIException.TransactionInProgress(m)
-            case 486:
-                raise APIException.InsufficientGold(m)
-            case 461:
-                raise APIException.TransactionInProgress(m)
-            case 462:
-                raise APIException.BankFull(m)
-            case 489:
-                raise APIException.TaskMasterAlreadyHasTask(m)
-            case 487:
-                raise APIException.TaskMasterNoTask(m)
-            case 488:
-                raise APIException.TaskMasterTaskNotComplete(m)
-            case 474:
-                raise APIException.TaskMasterTaskMissing(m)
-            case 475:
-                raise APIException.TaskMasterTaskAlreadyCompleted(m)
-            case 473:
-                raise APIException.RecyclingItemNotRecyclable(m)
-            case 484:
-                raise APIException.EquipmentTooMany(m)
-            case 485:
-                raise APIException.EquipmentAlreadyEquipped(m)
-            case 491:
-                raise APIException.EquipmentSlot(m)
-            case 490:
-                logger.warning(m, src=self.char.name)
-            case 452:
-                raise APIException.TokenMissingorEmpty(m)
+            case 550:
+                raise APIException.EquipmentSlot(m)  # cannot choose skin (not owned)
+            case 560 | 561 | 562:
+                raise APIException.TokenMissingorEmpty(m)  # password reset token issues
+            case 563:
+                raise APIException.InsufficientQuantity(m)  # insufficient event tokens
+            case 564:
+                raise APIException.ActionAlreadyInProgress(m)  # event already active
+            case 595:
+                raise APIException.NotFound(m)  # no path available
+            case 596:
+                raise APIException.NotFound(m)  # map blocked
+            case 598:
+                raise APIException.NotFound(m)  # content not found on this map
             case _:
                 raise Exception(m)
 
