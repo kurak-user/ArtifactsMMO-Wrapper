@@ -239,13 +239,13 @@ class ArtifactsAPI:
             else:
                 endpoint = f"characters/{self.char.name}"
             data = self._make_request("GET", endpoint, source="get_character").get('data')
-
+ 
         inventory_data = data.get("inventory", [])
         player_inventory: List[InventoryItem] = [
-            InventoryItem(slot=item["slot"], code=item["code"], quantity=item["quantity"]) 
+            InventoryItem(slot=item["slot"], code=item["code"], quantity=item["quantity"])
             for item in inventory_data if item["code"]
         ]
-
+ 
         self.char = PlayerData(
             name=data["name"],
             account=data["account"],
@@ -283,10 +283,13 @@ class ArtifactsAPI:
             max_hp=data["max_hp"],
             haste=data["haste"],
             critical_strike=data["critical_strike"],
+            initiative=data["initiative"],
+            threat=data["threat"],
             attack_fire=data["attack_fire"],
             attack_earth=data["attack_earth"],
             attack_water=data["attack_water"],
             attack_air=data["attack_air"],
+            dmg=data["dmg"],
             dmg_fire=data["dmg_fire"],
             dmg_earth=data["dmg_earth"],
             dmg_water=data["dmg_water"],
@@ -296,6 +299,8 @@ class ArtifactsAPI:
             res_water=data["res_water"],
             res_air=data["res_air"],
             pos=Position(data["x"], data["y"]),
+            layer=data["layer"],
+            map_id=data["map_id"],
             cooldown=data["cooldown"],
             cooldown_expiration=data["cooldown_expiration"],
             weapon_slot=data["weapon_slot"],
@@ -324,7 +329,8 @@ class ArtifactsAPI:
             prospecting=data["prospecting"],
             dmg=data["dmg"],
             rune_slot=data["rune_slot"],
-            bag_slot=data["bag_slot"]
-            
+            bag_slot=data["bag_slot"],
+            effects=data.get("effects", []),
         )
         return self.char
+ 
