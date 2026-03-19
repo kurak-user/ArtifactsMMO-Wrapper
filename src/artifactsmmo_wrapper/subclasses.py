@@ -85,6 +85,11 @@ class Account:
         endpoint = "my/details"
         return self.api._make_request("GET", endpoint, source="get_account_details")
     
+    def get_pending_items(self, page=1) -> dict:
+        """Retrieve all unclaimed pending items for your account."""
+        endpoint = f"my/pending-items?size=100&page={page}"
+        return self.api._make_request("GET", endpoint, source="get_pending_items")
+    
 
 class Character:
     def __init__(self, api):
